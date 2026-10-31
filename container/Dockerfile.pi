@@ -3,8 +3,10 @@
 FROM --platform=amd64 ghcr.io/oritera/cairn-worker-container@sha256:d90d40b7c634b8d5dc9464e04b863a185b9efe964ffd2b246f6e5cbc2a2ef053
 
 USER root
-RUN npm uninstall -g @mariozechner/pi-coding-agent && \
-    npm install -g @earendil-works/pi-coding-agent@0.84.4 && \
+# npm uninstall of the preinstalled Pi package walks every file and stalls
+# the image build. Remove that directory, then install the pinned release.
+RUN rm -rf "$(npm root -g)/@mariozechner" /usr/local/bin/pi && \
+    npm install -g --force --no-audit --no-fund --fetch-timeout=60000 @earendil-works/pi-coding-agent@0.84.4 && \
     pi --version
 # JDK gives workers jdb/javap for Java debugging/protocol work (JDWP exploitation)
 # without hand-rolling wire protocols in Python.

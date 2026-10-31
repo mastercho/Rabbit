@@ -41,6 +41,16 @@ test("Fact labels wrap onto short lines and keep goal completion status", () => 
   assert.equal(elements.find(el => el.data.id === "g001").data.status, "completed");
 });
 
+test("fact labels break on word boundaries", () => {
+  const elements = buildFactGraph({
+    facts: [{ id: "origin", description: "Origin" }, { id: "f001", title: "Extract the contents of the archive" }],
+    goals: [],
+    steps: [],
+  });
+  const lines = elements.find(el => el.data.id === "f001").data.label.split("\n");
+  assert.ok(lines.every(line => !line.startsWith("nts") && !line.endsWith("conte")));
+});
+
 test("the projection never mutates facts, steps, goals or findings", () => {
   const data = fixture();
   const before = structuredClone(data);

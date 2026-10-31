@@ -104,10 +104,12 @@ First install, upgrade, backup, and troubleshooting are in [Install and upgrade]
 
 You need Docker Engine or Docker Desktop, Compose v2, and an OpenAI-compatible model API.
 
+Clone **this** English repository and stay on `main`. Do not clone `Rabbit0007/Rabbit` and do not check out old `v0.3.1` / `v1.0` tags from that line: those trees still ship a Chinese product UI.
+
 ```bash
-git clone https://github.com/Rabbit0007/Rabbit.git
+git clone https://github.com/mastercho/Rabbit.git
 cd Rabbit
-git checkout v1.0
+git checkout main
 cp .env.example .env
 cp dispatch.yaml dispatch.local.yaml
 ```
@@ -130,7 +132,7 @@ Provider API: openai-completions
 
 To use another model, change only the local `dispatch.local.yaml`. Git ignores that file. Do not put a real key in the public `dispatch.yaml` template. Adjust `TSEC_SERVER_HOST` in the local file if it does not match this machine's container network.
 
-Build the worker image (v1.0 includes a JDK, so `jdb` and `javap` are present) and start:
+Build the worker image (includes a JDK, so `jdb` and `javap` are present) and start:
 
 ```bash
 docker build --platform linux/amd64 -f container/Dockerfile.pi -t rabbit-pentest-worker:pi-0.84.4-jdk .
@@ -138,7 +140,7 @@ docker compose up -d --build
 docker compose ps
 ```
 
-Open `http://127.0.0.1:8000/` and register an account on the sign-in page. Stop the stack with:
+Open `http://127.0.0.1:8000/` and register an account on the sign-in page. The UI language is English. Stop the stack with:
 
 ```bash
 docker compose down

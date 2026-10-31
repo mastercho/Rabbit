@@ -1,19 +1,50 @@
+function charWidth(char, fontSize) {
+  if (/[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe10-\uffef]/.test(char)) return fontSize;
+  if (/\s/.test(char)) return fontSize * 0.35;
+  return fontSize * 0.62;
+}
+
+function textWidthOf(text, fontSize) {
+  let used = 0;
+  for (const char of Array.from(text)) used += charWidth(char, fontSize);
+  return used;
+}
+
 function wrapLabel(text, width, fontSize) {
   const lines = [];
   let line = "";
   let used = 0;
-  for (const char of Array.from(text)) {
-    const size = /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe10-\uffef]/.test(char)
-      ? fontSize : /\s/.test(char) ? fontSize * 0.35 : fontSize * 0.62;
-    if (line && used + size > width) {
-      lines.push(line);
-      line = "";
-      used = 0;
+  const commit = () => {
+    if (line) lines.push(line.replace(/\s+$/, ""));
+    line = "";
+    used = 0;
+  };
+  for (const token of text.split(/(\s+)/)) {
+    if (!token || /^\s+$/.test(token)) {
+      if (!line || !token) continue;
+      const size = textWidthOf(token, fontSize);
+      if (used + size > width) commit();
+      else {
+        line += token;
+        used += size;
+      }
+      continue;
     }
-    line += char;
+    const size = textWidthOf(token, fontSize);
+    if (line && used + size > width) commit();
+    if (size > width) {
+      for (const char of Array.from(token)) {
+        const charSize = charWidth(char, fontSize);
+        if (line && used + charSize > width) commit();
+        line += char;
+        used += charSize;
+      }
+      continue;
+    }
+    line += token;
     used += size;
   }
-  if (line) lines.push(line);
+  if (line.trim()) lines.push(line.replace(/\s+$/, ""));
   return lines.length ? lines : [" "];
 }
 

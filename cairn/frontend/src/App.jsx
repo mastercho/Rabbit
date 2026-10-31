@@ -2283,9 +2283,25 @@ function ProjectWorkspace({ projectId, runAction, setToast, confirmAction }) {
   );
 }
 
+function useDocumentTheme() {
+  const [theme, setTheme] = useState(() =>
+    document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark",
+  );
+  useEffect(() => {
+    const root = document.documentElement;
+    const sync = () => setTheme(root.getAttribute("data-theme") === "light" ? "light" : "dark");
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+    return () => observer.disconnect();
+  }, []);
+  return theme;
+}
+
 export function GraphCanvas({ detail, selected, onSelect, layout }) {
   const containerRef = useRef(null);
   const cyRef = useRef(null);
+  const theme = useDocumentTheme();
 
   const elements = useMemo(() => buildFactGraph(detail), [detail]);
 
@@ -2483,6 +2499,13 @@ export function GraphCanvas({ detail, selected, onSelect, layout }) {
 
   useEffect(() => {
     if (!containerRef.current) return undefined;
+    const dark = theme !== "light";
+    const chip = dark ? "#161b26" : "#f8fafc";
+    const chipInk = dark ? "#e6edf3" : "#64748b";
+    const amberInk = dark ? "#fbbf24" : "#b45309";
+    const amberChip = dark ? "#2a2112" : "#fffbeb";
+    const hotInk = dark ? "#fdba74" : "#c2410c";
+    const hotChip = dark ? "#2a1c14" : "#fff7ed";
     const cy = cytoscape({
       container: containerRef.current,
       elements,
@@ -2577,16 +2600,16 @@ export function GraphCanvas({ detail, selected, onSelect, layout }) {
           style: {
             label: "?",
             shape: "ellipse",
-            "background-color": "#cbd5e1",
-            "background-opacity": 0.5,
-            color: "#94a3b8",
+            "background-color": dark ? "#1c212b" : "#cbd5e1",
+            "background-opacity": dark ? 1 : 0.5,
+            color: dark ? "#e6edf3" : "#475569",
             "font-family": "sans-serif",
             "font-size": 11,
             "font-weight": "bold",
             width: 20,
             height: 20,
             "border-width": 1.5,
-            "border-color": "#94a3b8",
+            "border-color": dark ? "#8b949e" : "#64748b",
             "border-style": "dashed",
           },
         },
@@ -2676,7 +2699,7 @@ export function GraphCanvas({ detail, selected, onSelect, layout }) {
         },
         {
           selector: 'edge[status="step_scope"], edge[status="goal_evidence"]',
-          style: { "line-style": "dashed", "line-color": "#94a3b8", "target-arrow-color": "#94a3b8", label: "data(label)", "font-size": 7, color: "#94a3b8", "text-rotation": "autorotate", "text-wrap": "ellipsis", "text-max-width": 80, "text-margin-y": -8 },
+          style: { "line-style": "dashed", "line-color": "#94a3b8", "target-arrow-color": "#94a3b8", label: "data(label)", "font-size": 10, color: chipInk, "text-rotation": "autorotate", "text-wrap": "ellipsis", "text-max-width": 108, "text-margin-y": -10, "text-background-color": chip, "text-background-opacity": 0.94, "text-background-padding": 3 },
         },
         {
           selector: 'edge[status="finding"]',
@@ -2691,15 +2714,15 @@ export function GraphCanvas({ detail, selected, onSelect, layout }) {
             "target-arrow-shape": "triangle",
             "curve-style": "bezier",
             label: "data(label)",
-            "font-size": 7,
-            color: "#94a3b8",
+            "font-size": 10,
+            color: chipInk,
             "text-rotation": "autorotate",
-            "text-margin-y": -9,
-            "text-max-width": 80,
+            "text-margin-y": -10,
+            "text-max-width": 108,
             "text-wrap": "ellipsis",
-            "text-background-color": "#f8fafc",
-            "text-background-opacity": 0.85,
-            "text-background-padding": 2,
+            "text-background-color": chip,
+            "text-background-opacity": 0.94,
+            "text-background-padding": 3,
             "text-events": "yes",
             "arrow-scale": 0.9,
           },
@@ -2717,13 +2740,13 @@ export function GraphCanvas({ detail, selected, onSelect, layout }) {
             "curve-style": "bezier",
             "arrow-scale": 0.9,
             label: "data(label)",
-            "font-size": 7,
-            color: "#b45309",
+            "font-size": 10,
+            color: amberInk,
             "text-rotation": "autorotate",
-            "text-margin-y": -9,
-            "text-max-width": 80,
+            "text-margin-y": -10,
+            "text-max-width": 108,
             "text-wrap": "ellipsis",
-            "text-background-color": "#fffbeb",
+            "text-background-color": amberChip,
             "text-background-opacity": 0.85,
             "text-background-padding": 2,
             "text-events": "yes",
@@ -2740,15 +2763,15 @@ export function GraphCanvas({ detail, selected, onSelect, layout }) {
             "target-arrow-shape": "triangle",
             "curve-style": "bezier",
             label: "data(label)",
-            "font-size": 7,
-            color: "#94a3b8",
+            "font-size": 10,
+            color: chipInk,
             "text-rotation": "autorotate",
-            "text-margin-y": -9,
-            "text-max-width": 80,
+            "text-margin-y": -10,
+            "text-max-width": 108,
             "text-wrap": "ellipsis",
-            "text-background-color": "#f8fafc",
-            "text-background-opacity": 0.85,
-            "text-background-padding": 2,
+            "text-background-color": chip,
+            "text-background-opacity": 0.94,
+            "text-background-padding": 3,
             "text-events": "yes",
             "arrow-scale": 0.7,
           },
@@ -2765,15 +2788,15 @@ export function GraphCanvas({ detail, selected, onSelect, layout }) {
             "target-arrow-shape": "triangle",
             "curve-style": "bezier",
             label: "data(label)",
-            "font-size": 7,
-            color: "#c2410c",
+            "font-size": 10,
+            color: hotInk,
             "text-rotation": "autorotate",
-            "text-margin-y": -9,
-            "text-max-width": 88,
+            "text-margin-y": -10,
+            "text-max-width": 108,
             "text-wrap": "ellipsis",
-            "text-background-color": "#fff7ed",
-            "text-background-opacity": 0.92,
-            "text-background-padding": 2,
+            "text-background-color": hotChip,
+            "text-background-opacity": 0.94,
+            "text-background-padding": 3,
             "text-events": "yes",
             "arrow-scale": 0.85,
           },
@@ -2790,15 +2813,15 @@ export function GraphCanvas({ detail, selected, onSelect, layout }) {
             "target-arrow-shape": "triangle",
             "curve-style": "bezier",
             label: "data(label)",
-            "font-size": 7,
-            color: "#c2410c",
+            "font-size": 10,
+            color: hotInk,
             "text-rotation": "autorotate",
-            "text-margin-y": -9,
-            "text-max-width": 88,
+            "text-margin-y": -10,
+            "text-max-width": 108,
             "text-wrap": "ellipsis",
-            "text-background-color": "#fff7ed",
-            "text-background-opacity": 0.92,
-            "text-background-padding": 2,
+            "text-background-color": hotChip,
+            "text-background-opacity": 0.94,
+            "text-background-padding": 3,
             "text-events": "yes",
             "arrow-scale": 0.95,
           },
@@ -2822,7 +2845,7 @@ export function GraphCanvas({ detail, selected, onSelect, layout }) {
           selector: "node.focus",
           style: {
             "border-width": 3,
-            "border-color": "#312e81",
+            "border-color": dark ? "#58a6ff" : "#312e81",
             "border-opacity": 0.95,
             "z-index": 1000,
           },
@@ -2847,7 +2870,7 @@ export function GraphCanvas({ detail, selected, onSelect, layout }) {
           },
         },
         { selector: ".faded", style: { opacity: 0.5 } },
-        { selector: "node, edge", style: { "font-family": "sans-serif", "text-overflow-wrap": "anywhere" } },
+        { selector: "node, edge", style: { "font-family": "sans-serif", "text-overflow-wrap": "whitespace" } },
       ],
     });
     cyRef.current = cy;
@@ -2888,7 +2911,7 @@ export function GraphCanvas({ detail, selected, onSelect, layout }) {
       cy.destroy();
       cyRef.current = null;
     };
-  }, [onSelect]);
+  }, [onSelect, theme]);
 
   // Data update: diff the desired elements into the live cy instance.
   // Replaces the previous "destroy + recreate on every poll" behavior so the
