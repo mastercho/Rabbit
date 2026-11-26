@@ -117,7 +117,7 @@ class DispatcherLoop:
     def close(self) -> None:
         if self.futures:
             LOG.info(
-                "调度器关闭中 等待任务=%s 运行中项目=%s",
+                "dispatcher shutting down waiting_tasks=%s running_projects=%s",
                 len(self.futures),
                 sorted({task.project_id for task in self.futures.values()}),
             )
@@ -146,7 +146,7 @@ class DispatcherLoop:
                     if once:
                         raise
                     LOG.warning(
-                        "调度器请求失败 错误=%s 重试=%ss",
+                        "dispatcher request failed error=%s retry=%ss",
                         exc, self.config.runtime.interval,
                     )
                     time.sleep(self.config.runtime.interval)
@@ -171,7 +171,7 @@ class DispatcherLoop:
             self._startup_healthchecks_checked = True
             return
         if not force and self.config.runtime.worker_healthcheck == "disabled":
-            LOG.info("跳过启动健康检查 runtime.worker_healthcheck=disabled")
+            LOG.info("skip startup worker healthchecks because runtime.worker_healthcheck=disabled")
             self._startup_healthchecks_checked = True
             return
         self._run_startup_healthchecks(show_commands=show_commands)
@@ -186,7 +186,7 @@ class DispatcherLoop:
             binaries.setdefault(binary, []).append(worker.name)
         if not binaries:
             return
-        LOG.info("[*] 本地执行: 检查 %d 个工人 CLI", len(binaries))
+        LOG.info("[*] Local execution: checking %d worker CLI(s) on this host", len(binaries))
         available: list[str] = []
         missing: list[str] = []
         for binary in sorted(binaries):
@@ -194,13 +194,13 @@ class DispatcherLoop:
             path, runnable = self._probe_local_cli(binary)
             if path is None:
                 missing.append(binary)
-                LOG.error("[-] %-8s 未找到 (workers: %s)", binary, workers)
+                LOG.error("[-] %-8s not found on PATH (workers: %s)", binary, workers)
             elif runnable:
                 available.append(binary)
                 LOG.info("[+] %-8s %s (workers: %s)", binary, path, workers)
             else:
                 available.append(binary)
-                LOG.warning("[!] %-8s %s 已找到但 `%s --help` 失败 (workers: %s)", binary, path, binary, workers)
+                LOG.warning("[!] %-8s %s found but `%s --help` failed (workers: %s)", binary, path, binary, workers)
         if not available:
             raise RuntimeError(
                 "local execution: none of the configured worker CLIs are installed on PATH ("
@@ -208,9 +208,9 @@ class DispatcherLoop:
                 + "). Install them and make sure each runs directly from your shell, then retry."
             )
         if missing:
-            LOG.warning("[!] 缺失 CLI，对应工人无法运行: %s", ", ".join(sorted(missing)))
+            LOG.warning("[!] missing CLIs; those workers cannot run: %s", ", ".join(sorted(missing)))
         LOG.warning(
-            "[!] 本地模式直接运行主机 CLI: 确保 %s 可非交互运行，且已通过 CLI 配置或 worker env 配好模型凭据",
+            "[!] local mode runs host CLIs directly: ensure %s can run non-interactively and model credentials are set via CLI config or worker env",
             ", ".join(sorted(available)),
         )
 
@@ -232,11 +232,11 @@ class DispatcherLoop:
     def _dispatch_available(self, summaries: list[ProjectSummary]) -> None:
         if len(self.futures) >= self.config.runtime.max_workers:
             self._log_changed("dispatch/global", logging.INFO,
-                              "跳过调度 max_workers 已满 运行任务=%s", len(self.futures))
+                              "skip dispatch because max_workers is full running_tasks=%s", len(self.futures))
             return
         active = [summary for summary in summaries if summary.status == "active"]
         if not active:
-            self._log_changed("dispatch/global", logging.INFO, "跳过调度 没有活跃项目")
+            self._log_changed("dispatch/global", logging.INFO, "skip dispatch because no active projects")
             return
 
         running_projects = self._ordered_projects(
@@ -351,7 +351,7 @@ class DispatcherLoop:
         claim = self.client.claim_decide(project.project.id, worker.name, trigger)
         if claim.status_code in (403, 409):
             level = logging.INFO if claim.status_code == 403 else logging.WARNING
-            LOG.log(level, "决策认领失败 项目=%s 工人=%s 状态=%s",
+            LOG.log(level, "decide claim failed project=%s worker=%s status=%s",
                     project.project.id, worker.name, claim.status_code)
             return False
         if not claim.ok:
@@ -362,7 +362,7 @@ class DispatcherLoop:
                 project, export_yaml, worker, cancellation := TaskCancellation(),
             )
         except Exception:
-            LOG.exception("提交决策任务失败 项目=%s", project.project.id)
+            LOG.exception("failed to submit decide task project=%s", project.project.id)
             self._best_effort_release_decide(project.project.id, worker.name)
             return False
         open_step_count = self._project_open_step_count(project)
@@ -374,7 +374,7 @@ class DispatcherLoop:
         )
         self.runtime_project_ids.add(project.project.id)
         self._clear_project_log_state(project.project.id)
-        LOG.info("派发决策 项目=%s 工人=%s 触发=%s", project.project.id, worker.name, trigger)
+        LOG.info("dispatched decide project=%s worker=%s trigger=%s", project.project.id, worker.name, trigger)
         return True
 
     def _project_has_running_decide(self, project_id: str) -> bool:
@@ -438,7 +438,7 @@ class DispatcherLoop:
         if record and record.get("worker_identity") != worker_identity(worker):
             record.update(status="needs_attention", reason="worker_identity_changed")
             store.save(record)
-            LOG.error("步骤恢复需要检查：原工人配置已改变 项目=%s 步骤=%s", project.project.id, step.id)
+            LOG.error("step recovery needs attention: worker identity changed project=%s step=%s", project.project.id, step.id)
             return False
         self._clear_log_state(f"project:{project.project.id}:worker:execute")
         claim = self.client.step_heartbeat(project.project.id, step.id, worker.name)
@@ -453,7 +453,7 @@ class DispatcherLoop:
                 **({"recovery_store": store} if store else {}),
             )
         except Exception:
-            LOG.exception("提交执行任务失败 项目=%s 步骤=%s", project.project.id, step.id)
+            LOG.exception("failed to submit execute task project=%s step=%s", project.project.id, step.id)
             self._best_effort_release(project.project.id, step.id, worker.name)
             return False
         self.futures[future] = RunningTask(
@@ -462,7 +462,7 @@ class DispatcherLoop:
         )
         self.runtime_project_ids.add(project.project.id)
         self._clear_project_log_state(project.project.id)
-        LOG.info("派发执行 项目=%s 步骤=%s 工人=%s", project.project.id, step.id, worker.name)
+        LOG.info("dispatched execute project=%s step=%s worker=%s", project.project.id, step.id, worker.name)
         return True
 
     def _step_ready(self, project_id: str, step_id: str, *, project=None, step=None) -> bool:
@@ -473,11 +473,11 @@ class DispatcherLoop:
         ready = store.ready(record)
         if record and not ready and record.get("status") in {"needs_attention", "running"}:
             self._log_changed(f"recovery:{project_id}:{step_id}", logging.ERROR,
-                "步骤需要人工检查，禁止自动重跑 项目=%s 步骤=%s 状态=%s",
+                "step requires manual review; automatic re-run is prohibited project=%s step=%s status=%s",
                 project_id, step_id, record["status"])
         if record and ready and not any(w.name == record.get("worker") for w in self.config.workers):
             self._log_changed(f"recovery:{project_id}:{step_id}", logging.ERROR,
-                "步骤恢复缺少原工人 项目=%s 步骤=%s", project_id, step_id)
+                "step recovery missing original worker project=%s step=%s", project_id, step_id)
             return False
         return ready
 
@@ -564,9 +564,9 @@ class DispatcherLoop:
                 outcome = future.result()
                 self._record_task_history(task, outcome)
                 if outcome == "cancelled":
-                    LOG.info("任务取消 项目=%s 任务=%s 工人=%s", task.project_id, task.task_type, task.worker_name)
+                    LOG.info("task cancelled project=%s task=%s worker=%s", task.project_id, task.task_type, task.worker_name)
                 elif outcome not in ("success", "continue"):
-                    LOG.warning("任务完成 项目=%s 任务=%s 工人=%s 结果=%s", task.project_id, task.task_type, task.worker_name, outcome)
+                    LOG.warning("task finished project=%s task=%s worker=%s outcome=%s", task.project_id, task.task_type, task.worker_name, outcome)
                 self._clear_project_log_state(task.project_id)
                 if outcome == "unhealthy":
                     self.worker_unhealthy_until[task.worker_name] = time.time() + UNHEALTHY_RETRY_AFTER_SECONDS
@@ -584,7 +584,7 @@ class DispatcherLoop:
                     self.worker_failure_counts[failure_key] = failures
                     self.worker_failed_until[failure_key] = time.time() + delay
                     LOG.warning(
-                        "任务失败退避 项目=%s 任务=%s 工人=%s 连续失败=%s 重试=%ss",
+                        "task failure backoff project=%s task=%s worker=%s consecutive_failures=%s retry=%ss",
                         task.project_id, task.task_type, task.worker_name, failures, delay,
                     )
                 else:
@@ -602,7 +602,7 @@ class DispatcherLoop:
                         )
             except Exception:
                 self._record_task_history(task, "failed")
-                LOG.exception("任务崩溃 项目=%s 任务=%s 工人=%s", task.project_id, task.task_type, task.worker_name)
+                LOG.exception("task crashed project=%s task=%s worker=%s", task.project_id, task.task_type, task.worker_name)
                 failure_key = (task.project_id, task.task_type, task.worker_name)
                 failures = self.worker_failure_counts.get(failure_key, 0) + 1
                 delay = min(FAILED_RETRY_MAX_SECONDS, FAILED_RETRY_BASE_SECONDS * (2 ** (failures - 1)))
@@ -661,7 +661,7 @@ class DispatcherLoop:
             except Exception:
                 if project_id is not None:
                     self._inactive_cleanup_done.pop(project_id, None)
-                LOG.exception("容器清理失败 container=%s", name)
+                LOG.exception("container cleanup failed container=%s", name)
 
     def _refresh_runtime_projects(self, summaries: list[ProjectSummary]) -> None:
         active_ids = {summary.id for summary in summaries if summary.status == "active"}
@@ -677,7 +677,7 @@ class DispatcherLoop:
         for task in self.futures.values():
             status = status_by_project.get(task.project_id, "deleted")
             if status != "active" and task.cancellation.cancel(status):
-                LOG.info("取消非活跃项目任务 项目=%s 任务=%s 工人=%s 状态=%s",
+                LOG.info("cancelled inactive project task project=%s task=%s worker=%s status=%s",
                          task.project_id, task.task_type, task.worker_name, status)
 
     def _initialize_decide_checkpoints(self, summaries: list[ProjectSummary]) -> None:
@@ -699,12 +699,12 @@ class DispatcherLoop:
     def _best_effort_release(self, project_id: str, step_id: str, worker_name: str) -> None:
         response = self.client.release_step(project_id, step_id, worker_name)
         if not response.ok and response.status_code not in (403, 409):
-            LOG.warning("释放失败 项目=%s 步骤=%s 工人=%s 状态=%s", project_id, step_id, worker_name, response.status_code)
+            LOG.warning("release failed project=%s step=%s worker=%s status=%s", project_id, step_id, worker_name, response.status_code)
 
     def _best_effort_release_decide(self, project_id: str, worker_name: str) -> None:
         response = self.client.release_decide(project_id, worker_name)
         if not response.ok and response.status_code not in (403, 409):
-            LOG.warning("决策释放失败 项目=%s 工人=%s 状态=%s", project_id, worker_name, response.status_code)
+            LOG.warning("decide release failed project=%s worker=%s status=%s", project_id, worker_name, response.status_code)
 
     # ── Log state helpers ──────────────────────────────────────────────
 
@@ -731,9 +731,9 @@ class DispatcherLoop:
             if value <= interval:
                 raise RuntimeError(f"server {name}={value}s must be greater than dispatcher interval={interval}s")
             if value < interval * 2:
-                LOG.warning("服务器 %s 偏紧 %s=%s秒 interval=%s秒 心跳余量仅 %s秒", name, name, value, interval, value - interval)
+                LOG.warning("server %s is tight %s=%ss interval=%ss heartbeat margin only %ss", name, name, value, interval, value - interval)
                 continue
-            LOG.info("服务器设置验证通过 %s=%s秒 interval=%s秒", name, value, interval)
+            LOG.info("server setting validated %s=%ss interval=%ss", name, value, interval)
 
     def _run_startup_healthchecks(self, *, show_commands: bool) -> None:
         results = run_startup_healthchecks(self.config, show_commands=show_commands)

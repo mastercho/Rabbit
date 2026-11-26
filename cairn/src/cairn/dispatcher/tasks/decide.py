@@ -86,19 +86,19 @@ def run_decide_task(
 
         if task_healthcheck_enabled(config):
             LOG.info(
-                "检查工人健康 项目=%s 工人=%s 超时=%s秒",
+                "checking worker health project=%s worker=%s timeout=%ss",
                 project.project.id,
                 worker.name,
                 healthcheck_timeout,
             )
             health = driver.check_health(worker, timeout=healthcheck_timeout)
             if cancellation.is_cancelled:
-                LOG.info("决策取消(健康检查中) 项目=%s", project.project.id)
+                LOG.info("decide cancelled during healthcheck project=%s", project.project.id)
                 return "cancelled"
             if lease.failure is not None:
                 return "failed"
             if not health.ok:
-                LOG.warning("工人不健康 项目=%s 工人=%s", project.project.id, worker.name)
+                LOG.warning("worker unhealthy project=%s worker=%s", project.project.id, worker.name)
                 return "unhealthy"
 
         open_steps = [
@@ -145,7 +145,7 @@ def run_decide_task(
         if lease.failure is not None:
             return "failed"
         if did_timeout(result) or result.returncode != 0:
-            LOG.warning("决策失败 项目=%s 返回码=%s", project.project.id, result.returncode)
+            LOG.warning("decide failed project=%s returncode=%s", project.project.id, result.returncode)
             return "failed"
 
         try:
@@ -155,7 +155,7 @@ def run_decide_task(
                 payload, open_steps_empty=not open_steps, max_steps=max_steps,
             )
         except Exception as exc:
-            LOG.warning("决策解析失败 项目=%s 错误=%s", project.project.id, exc)
+            LOG.warning("decide parse failed project=%s error=%s", project.project.id, exc)
             return "failed"
 
         if kind == "rejected":
@@ -167,9 +167,9 @@ def run_decide_task(
             if response.status_code == 403:
                 return "success"
             if not response.ok:
-                LOG.warning("决策完成目标失败 项目=%s 目标=%s", project.project.id, goal_id)
+                LOG.warning("decide complete-goal failed project=%s goal=%s", project.project.id, goal_id)
                 return "failed"
-            LOG.info("目标完成 项目=%s 目标=%s", project.project.id, goal_id)
+            LOG.info("goal completed project=%s goal=%s", project.project.id, goal_id)
             # A project may have more active Goals. Force a clean Decide run so
             # the next completion condition is evaluated from the updated graph.
             return "continue"
@@ -180,7 +180,7 @@ def run_decide_task(
             try:
                 validate_mutations_against_graph(mutations, project)
             except ValueError as exc:
-                LOG.warning("决策图变更无效 项目=%s 错误=%s", project.project.id, exc)
+                LOG.warning("decide graph change invalid project=%s error=%s", project.project.id, exc)
                 return "failed"
             requested = 0
             applied = 0
@@ -227,12 +227,12 @@ def run_decide_task(
                     if response.ok:
                         applied += 1
 
-            LOG.info("决策图变更 项目=%s 成功=%s/%s", project.project.id, applied, requested)
+            LOG.info("decide graph changes project=%s applied=%s/%s", project.project.id, applied, requested)
             if became_inactive:
                 return "success"
             return "success" if applied == requested else "failed"
 
-        LOG.info("决策完成无变化 项目=%s", project.project.id)
+        LOG.info("decide finished with no changes project=%s", project.project.id)
         return "success"
     finally:
         lease.stop()

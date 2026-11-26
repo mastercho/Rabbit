@@ -173,10 +173,10 @@ class RuntimeConfig(BaseModel):
     interval: int = Field(gt=0)
     healthcheck_timeout: int = Field(gt=0)
     worker_healthcheck: WorkerHealthcheckMode = "startup_only"
-    # enabled: Rabbit journal; after recovery fails, step stays needs_attention
-    # and is not auto-replayed. disabled: Cairn-style; failed execute releases
-    # the step and the next loop may claim it and run the full action again.
-    step_recovery: StepRecoveryMode = "enabled"
+    # disabled (default): Cairn-style; failed execute releases the step and the
+    # next loop may claim it and run the full action again.
+    # enabled: Rabbit journal; after recovery fails, step stays needs_attention.
+    step_recovery: StepRecoveryMode = "disabled"
     execution: ExecutionMode = "container"
     prompt_group: str = Field(min_length=1)
 

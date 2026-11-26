@@ -96,7 +96,7 @@ class HeartbeatLease:
             elapsed = time.monotonic() - self._last_success_at
             grace_seconds = max(float(self._interval), float(self._interval * HEARTBEAT_FAILURE_GRACE_MULTIPLIER))
             LOG.warning(
-                "心跳瞬时失败 scope=%s 工人=%s 状态=%s 已过=%.1f秒 宽限=%.1f秒",
+                "heartbeat soft failure scope=%s worker=%s status=%s elapsed=%.1fs grace=%.1fs",
                 self._scope, self._worker_name, result.status_code, elapsed, grace_seconds,
             )
             if elapsed < grace_seconds:
@@ -107,7 +107,7 @@ class HeartbeatLease:
     def _fail(self, status_code: int | None, text: str) -> None:
         self._failure = HeartbeatFailure(status_code, text)
         LOG.warning(
-            "心跳失败 scope=%s 工人=%s 状态=%s",
+            "heartbeat failed scope=%s worker=%s status=%s",
             self._scope, self._worker_name, status_code,
         )
         with self._lock:

@@ -59,7 +59,7 @@ def run_execute_task(config, client, container_manager, project, export_yaml, st
                     record["graph_yaml"], step, worker, cancellation,
                     recovery=record, checkpoint=checkpoint)
     except Exception:
-        LOG.exception("步骤检查点任务失败 项目=%s 步骤=%s", pid, step.id)
+        LOG.exception("step checkpoint task failed project=%s step=%s", pid, step.id)
         best_effort_release(client, pid, step.id, worker.name)
         result = "failed"
     if result == "success":
@@ -78,7 +78,7 @@ def run_execute_task(config, client, container_manager, project, export_yaml, st
     delay = min(300, 5 * (2 ** min(attempts, 6)))
     checkpoint(status=pending, retry_after=time.time() + delay, last_outcome=result)
     LOG.log(logging.ERROR if pending == "needs_attention" else logging.INFO,
-            "步骤恢复状态 项目=%s 步骤=%s 状态=%s 尝试=%s 重试=%ss 不重新执行原动作",
+            "step recovery status project=%s step=%s status=%s attempts=%s retry=%ss without replaying original action",
             pid, step.id, pending, attempts, delay)
     return "cancelled" if result == "cancelled" else pending
 
@@ -120,7 +120,7 @@ def _run_execute_task_once(
 
         if task_healthcheck_enabled(config):
             LOG.info(
-                "检查工人健康 项目=%s 步骤=%s 工人=%s",
+                "checking worker health project=%s step=%s worker=%s",
                 project.project.id, step.id, worker.name,
             )
             health = driver.check_health(worker, timeout=healthcheck_timeout)
@@ -194,7 +194,7 @@ def _run_execute_task_once(
             except Exception as exc:
                 reason = response_failure_reason(first.stdout) if worker.type == "pi" else "invalid_response"
                 LOG.warning(
-                    "执行解析失败 项目=%s 步骤=%s 错误=%s",
+                    "execute parse failed project=%s step=%s error=%s",
                     project.project.id, step.id, exc,
                 )
                 return _try_conclude_fallback(
@@ -218,23 +218,23 @@ def _run_execute_task_once(
             )
         if did_timeout(first):
             if phase_timeout < execute_timeout:
-                LOG.info("执行预算到达，转入只读收尾 项目=%s 步骤=%s 探索=%ss 原上限=%ss",
+                LOG.info("execute budget reached; switching to read-only conclude project=%s step=%s explore=%ss original_limit=%ss",
                          project.project.id, step.id, phase_timeout, execute_timeout)
             else:
-                LOG.warning("执行超时 项目=%s 步骤=%s", project.project.id, step.id)
+                LOG.warning("execute timed out project=%s step=%s", project.project.id, step.id)
             return _try_conclude_fallback(
                 config, client, container_manager, container_name, worker, driver,
                 project.project.id, step, export_yaml, session, lease, cancellation,
                 conclude_timeout, task_started=task_started, checkpoint=checkpoint, recovery=recovery,
                 interruption_reason="execution_timeout",
             )
-        LOG.warning("执行命令失败 项目=%s 步骤=%s 返回码=%s", project.project.id, step.id, first.returncode)
+        LOG.warning("execute command failed project=%s step=%s returncode=%s", project.project.id, step.id, first.returncode)
         if checkpoint:
             checkpoint(interruption_reason="process_exit")
         best_effort_release(client, project.project.id, step.id, worker.name)
         return "failed"
     except Exception:
-        LOG.exception("执行任务崩溃 项目=%s 步骤=%s", project.project.id, step.id)
+        LOG.exception("execute task crashed project=%s step=%s", project.project.id, step.id)
         best_effort_release(client, project.project.id, step.id, worker.name)
         return "failed"
     finally:
@@ -252,7 +252,7 @@ def _try_conclude_fallback(
     conclude_started = time.perf_counter()
     task_started = conclude_started if task_started is None else task_started
     if not driver.supports_conclude() or not session:
-        LOG.warning("收尾不可用 项目=%s 步骤=%s 原因=%s", project_id, step.id,
+        LOG.warning("conclude unavailable project=%s step=%s reason=%s", project_id, step.id,
                     "no_session" if not session else "unsupported_driver")
         best_effort_release(client, project_id, step.id, worker.name)
         return "failed"
@@ -312,7 +312,7 @@ def _try_conclude_fallback(
             best_effort_release(client, project_id, step.id, worker.name)
             return lease_failure_outcome(lease)
         if did_timeout(result) or result.returncode != 0:
-            LOG.warning("收尾失败 项目=%s 步骤=%s 原因=%s 返回码=%s 耗时=%sms",
+            LOG.warning("conclude failed project=%s step=%s reason=%s returncode=%s elapsed=%sms",
                         project_id, step.id, "timeout" if did_timeout(result) else "process_exit",
                         result.returncode, int((time.perf_counter() - conclude_started) * 1000))
             best_effort_release(client, project_id, step.id, worker.name)
@@ -320,7 +320,7 @@ def _try_conclude_fallback(
         try:
             model_output = driver.extract_response_text(result.stdout, result.stderr)
         except Exception as exc:
-            LOG.warning("收尾响应读取失败 项目=%s 步骤=%s 错误=%s", project_id, step.id, exc)
+            LOG.warning("conclude response read failed project=%s step=%s error=%s", project_id, step.id, exc)
             best_effort_release(client, project_id, step.id, worker.name)
             return "failed"
         try:
@@ -329,7 +329,7 @@ def _try_conclude_fallback(
             break
         except ValueError as exc:
             remaining = int(conclude_timeout - (time.perf_counter() - conclude_started))
-            LOG.warning("收尾解析失败 项目=%s 步骤=%s 错误=%s 修复次数=%s 剩余=%ss",
+            LOG.warning("conclude parse failed project=%s step=%s error=%s repair_attempts=%s remaining=%ss",
                         project_id, step.id, exc, attempt, remaining)
             if attempt >= format_retries or remaining < 1:
                 best_effort_release(client, project_id, step.id, worker.name)

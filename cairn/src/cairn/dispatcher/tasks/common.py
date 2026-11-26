@@ -89,7 +89,7 @@ def run_worker_process(
     cancellation: TaskCancellation | None = None,
 ) -> ProcessResult:
     LOG.info(
-        "开始执行 容器=%s 工人=%s 阶段=%s 超时=%s秒",
+        "starting container exec container=%s worker=%s phase=%s timeout=%ss",
         container_name, worker.name, phase, timeout_seconds,
     )
     process = container_manager.build_exec_process(
@@ -103,7 +103,7 @@ def run_worker_process(
         cancellation.attach_process(process)
     try:
         result = process.communicate(timeout=communicate_timeout(timeout_seconds))
-        LOG.info("进程阶段指标 容器=%s 工人=%s 阶段=%s 耗时=%sms 超时=%s 取消=%s 返回码=%s 指标=%s",
+        LOG.info("process phase metrics container=%s worker=%s phase=%s elapsed=%sms timed_out=%s cancelled=%s returncode=%s metrics=%s",
                  container_name, worker.name, phase, int((time.perf_counter()-started)*1000),
                  result.timed_out, result.cancelled, result.returncode,
                  pi_run_metrics(result.stdout) if worker.type == "pi" else {})
@@ -123,7 +123,7 @@ def project_allows_conclude_fallback(
     if project.project.status == "active":
         return True
     LOG.info(
-        "跳过总结回退 项目已非活跃 项目=%s 步骤=%s 工人=%s 状态=%s",
+        "skip conclude fallback because project is no longer active project=%s step=%s worker=%s status=%s",
         project_id, sid, worker_name, project.project.status,
     )
     return False
@@ -134,7 +134,7 @@ def project_allows_conclude_fallback(
 def best_effort_release_decide(client: CairnClient, project_id: str, worker_name: str) -> None:
     response = client.release_decide(project_id, worker_name)
     if not response.ok and response.status_code not in (403, 409):
-        LOG.warning("决策释放失败 项目=%s 工人=%s 状态=%s", project_id, worker_name, response.status_code)
+        LOG.warning("decide release failed project=%s worker=%s status=%s", project_id, worker_name, response.status_code)
     elif response.ok:
         LOG.info("released decide project=%s worker=%s", project_id, worker_name)
 
@@ -147,9 +147,9 @@ best_effort_release_reason = best_effort_release_decide
 def best_effort_release(client: CairnClient, project_id: str, step_id: str, worker_name: str) -> None:
     response = client.release_step(project_id, step_id, worker_name)
     if not response.ok and response.status_code not in (403, 409):
-        LOG.warning("释放失败 项目=%s 步骤=%s 工人=%s 状态=%s", project_id, step_id, worker_name, response.status_code)
+        LOG.warning("release failed project=%s step=%s worker=%s status=%s", project_id, step_id, worker_name, response.status_code)
     elif response.ok:
-        LOG.info("释放步骤 项目=%s 步骤=%s 工人=%s", project_id, step_id, worker_name)
+        LOG.info("released step project=%s step=%s worker=%s", project_id, step_id, worker_name)
 
 
 # ── Conclude write ─────────────────────────────────────────────────────
@@ -194,14 +194,14 @@ def write_conclude_result_with_fact_id(
                 if isinstance(candidate, str) and candidate:
                     fact_id = candidate
         LOG.info(
-            "步骤完成 项目=%s 步骤=%s 工人=%s 来源=%s 耗时=%s 总计=%s",
+            "step concluded project=%s step=%s worker=%s source=%s phase_ms=%s total_ms=%s",
             project_id, step_id, worker_name, source, f"{phase_ms}ms" if phase_ms is not None else "unknown",
             f"{total_ms}ms" if total_ms is not None else "unknown",
         )
         return ConcludeWriteResult(status="success", fact_id=fact_id)
     if response.status_code == 403:
-        LOG.info("项目已非活跃 步骤总结 项目=%s 步骤=%s", project_id, step_id)
+        LOG.info("project became inactive during conclude project=%s step=%s", project_id, step_id)
     else:
-        LOG.warning("步骤总结写入失败 项目=%s 步骤=%s 工人=%s 状态=%s", project_id, step_id, worker_name, response.status_code)
+        LOG.warning("conclude write failed project=%s step=%s worker=%s status=%s", project_id, step_id, worker_name, response.status_code)
     best_effort_release(client, project_id, step_id, worker_name)
     return ConcludeWriteResult(status="cancelled" if response.status_code == 403 else "failed", fact_id=None)
