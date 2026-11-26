@@ -34,6 +34,20 @@ def test_dispatch_config_defaults_worker_healthcheck_and_rejects_unknown_mode() 
         DispatchConfig.model_validate(payload)
 
 
+def test_dispatch_config_defaults_step_recovery_and_rejects_unknown_mode() -> None:
+    payload = make_config().model_dump()
+    payload["runtime"].pop("step_recovery", None)
+
+    assert DispatchConfig.model_validate(payload).runtime.step_recovery == "enabled"
+
+    payload["runtime"]["step_recovery"] = "disabled"
+    assert DispatchConfig.model_validate(payload).runtime.step_recovery == "disabled"
+
+    payload["runtime"]["step_recovery"] = "sometimes"
+    with pytest.raises(ValidationError):
+        DispatchConfig.model_validate(payload)
+
+
 def test_dispatch_config_rejects_duplicate_workers_and_excess_project_parallelism() -> None:
     payload = make_config().model_dump()
     payload["workers"].append(dict(payload["workers"][0]))

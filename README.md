@@ -76,7 +76,7 @@ v1.0 aligns the execution core with Cairn-Y and stops long experiments from bein
 | Capability | What it does |
 |---|---|
 | **Bounded step prompts** | Decide, execute, and conclude prompts carry the same limits: one verifiable question per step, stop when it is confirmed, do not exhaust a lead for its own sake, and do not start work whose prerequisite is still unconfirmed. |
-| **step_recovery** | After a timeout or parse failure the step enters `summary_pending` or `commit_pending`. A retry does **not** repeat the original action. It only completes the summary or replays the commit. If recovery fails, the step becomes `needs_attention` and is not auto-rerun. |
+| **step_recovery** | After a timeout or parse failure the step enters `summary_pending` or `commit_pending`. A retry does **not** repeat the original action. It only completes the summary or replays the commit. If recovery fails, the step becomes `needs_attention` and is not auto-rerun. Set `runtime.step_recovery: disabled` in `dispatch.local.yaml` for Cairn-style release-and-retry. |
 | **Strict output parsing** | Fail-closed JSON parsing rejects duplicate keys, fences, and trailing junk. A failed parse gets one targeted repair retry with a syntax diagnosis. Only a failed repair fails the step. |
 | **Tool timeouts** | A single Pi bash call defaults to 90 seconds (`CAIRN_BASH_TIMEOUT_SECONDS`) so one command cannot consume the whole step budget. |
 | **JDK toolchain** | The worker image includes a JDK. `jdb` and `javap` are available, so JDWP targets do not need a hand-written protocol client. |

@@ -49,11 +49,15 @@ class DispatcherLoop:
         self.config = DispatchConfig.load(config_path)
         self.client = CairnClient(self.config.server)
         namespace = hashlib.sha256(str(self.config.server).encode()).hexdigest()[:16]
-        # Enabled in container mode too (unlike upstream Cairn-Y): Rabbit dispatches
-        # through worker containers, and the store only needs dispatcher-local disk.
-        # Records are transient; recreating the dispatcher container just re-runs steps.
-        self.step_recovery = StepRecoveryStore(
-            config_path.resolve().parent / ".runtime" / "step-recovery" / namespace)
+        # Default on: Rabbit keeps a local journal so a timed-out step is not
+        # blindly replayed. Set runtime.step_recovery=disabled for Cairn-style
+        # release-and-retry (no needs_attention lock).
+        if self.config.runtime.step_recovery == "disabled":
+            self.step_recovery = None
+            LOG.info("step recovery disabled; execute failures may auto re-run")
+        else:
+            self.step_recovery = StepRecoveryStore(
+                config_path.resolve().parent / ".runtime" / "step-recovery" / namespace)
         if self.config.runtime.execution == "local":
             self.container_manager = LocalBackend(self.config.local or LocalConfig())
         else:

@@ -6,6 +6,9 @@ runtime:
   interval: 3
   healthcheck_timeout: 60
   worker_healthcheck: startup_only
+  # enabled = Rabbit journal (needs_attention after failed recovery).
+  # disabled = Cairn-style: release the step and allow a full auto re-run.
+  step_recovery: enabled
   execution: container
   prompt_group: default
 tasks:
